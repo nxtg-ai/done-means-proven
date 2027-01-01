@@ -1,0 +1,1 @@
+Paste an agent's done claim and diff. Gemini splits it into assertions and checks each against real test and CI evidence.
