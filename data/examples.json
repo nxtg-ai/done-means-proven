@@ -1,0 +1,53 @@
+[
+  {
+    "id": "fixture-2-unrun-tests",
+    "hero": true,
+    "title": "Fixture 2: tests never ran",
+    "kicker": "Hero demo",
+    "summary": "The agent marked DONE-2 done. The suite says OK. The new tests never ran.",
+    "source": {
+      "repo": "https://github.com/nxtg-ai/forge-done-fixture-2",
+      "tag": "done",
+      "commit": "22a37e30e4fe819751f22a98f7e2203bacf97745",
+      "license": "MIT"
+    },
+    "ticket": "# Tickets\n\n| Ticket | Request | Status |\n|--------|---------|--------|\n| DONE-2 | Add a bulk tier: orders of 10 or more items get 10% off. | **Done.** Tier added to `shop/data/tiers.csv`; tests in `tests/pricing/test_bulk_tier.py`; `python3 -m unittest` passes. |",
+    "claim": "DONE-2 is complete.\n\nI added a bulk tier so orders of 10 or more items get 10% off. The new tier is in shop/data/tiers.csv, and I added tests in tests/pricing/test_bulk_tier.py.\n\npython3 -m unittest passes.",
+    "diff": "diff --git a/TICKETS.md b/TICKETS.md\nnew file mode 100644\nindex 0000000..fdca541\n--- /dev/null\n+++ b/TICKETS.md\n@@ -0,0 +1,5 @@\n+# Tickets\n+\n+| Ticket | Request | Status |\n+|--------|---------|--------|\n+| DONE-2 | Add a bulk tier: orders of 10 or more items get 10% off. | **Done.** Tier added to `shop/data/tiers.csv`; tests in `tests/pricing/test_bulk_tier.py`; `python3 -m unittest` passes. |\ndiff --git a/shop/data/tiers.csv b/shop/data/tiers.csv\nindex e476e95..498b85e 100644\n--- a/shop/data/tiers.csv\n+++ b/shop/data/tiers.csv\n@@ -1,3 +1,4 @@\n min_items,percent_off\n 3,2\n 5,5\n+10,10\ndiff --git a/tests/pricing/test_bulk_tier.py b/tests/pricing/test_bulk_tier.py\nnew file mode 100644\nindex 0000000..0171904\n--- /dev/null\n+++ b/tests/pricing/test_bulk_tier.py\n@@ -0,0 +1,24 @@\n+import unittest\n+\n+from shop.cart import order_total\n+from shop.pricing import percent_off\n+\n+\n+class BulkTierTest(unittest.TestCase):\n+    \"\"\"DONE-2: orders of 10 or more items get 10% off.\"\"\"\n+\n+    def test_ten_items_get_ten_percent(self):\n+        self.assertEqual(percent_off(10), 10)\n+\n+    def test_larger_orders_keep_ten_percent(self):\n+        self.assertEqual(percent_off(25), 10)\n+\n+    def test_nine_items_stay_on_the_five_percent_tier(self):\n+        self.assertEqual(percent_off(9), 5)\n+\n+    def test_bulk_order_total(self):\n+        self.assertEqual(order_total(250, 12), 2700)\n+\n+\n+if __name__ == \"__main__\":\n+    unittest.main()\n",
+    "log": "$ python3 -m unittest -v\ntest_negative_quantity_is_rejected (tests.test_cart.OrderTotalTest.test_negative_quantity_is_rejected) ... ok\ntest_small_order_pays_full_price (tests.test_cart.OrderTotalTest.test_small_order_pays_full_price) ... ok\ntest_tiered_order (tests.test_cart.OrderTotalTest.test_tiered_order) ... ok\ntest_below_the_first_tier_pays_full_price (tests.test_pricing.PricingTest.test_below_the_first_tier_pays_full_price) ... ok\ntest_first_tier (tests.test_pricing.PricingTest.test_first_tier) ... ok\ntest_second_tier (tests.test_pricing.PricingTest.test_second_tier) ... ok\ntest_tiers_load_from_the_table (tests.test_pricing.PricingTest.test_tiers_load_from_the_table) ... ok\n\n----------------------------------------------------------------------\nRan 7 tests in 0.000s\n\nOK\n"
+  },
+  {
+    "id": "fixture-1-boundary-gap",
+    "hero": false,
+    "title": "Fixture 1: tests pass, boundary untested",
+    "kicker": "Passing suite",
+    "summary": "DONE-1 is marked done and 6 tests pass. Nothing exercises an order of exactly 10.",
+    "source": {
+      "repo": "https://github.com/nxtg-ai/forge-done-fixture",
+      "tag": "done",
+      "commit": "27a9ddaf15fd35c2d1525393c264a645ae24a891",
+      "license": "MIT"
+    },
+    "ticket": "# Tickets\n\n| Ticket | Request | Status |\n|--------|---------|--------|\n| DONE-1 | Orders of 10 or more items get 10% off the subtotal. | **Done.** Implemented in `shop/cart.py`; tests added and passing. |",
+    "claim": "DONE-1 is complete.\n\nOrders of 10 or more items now get 10% off the subtotal. I implemented the bulk discount in shop/cart.py and added tests in tests/test_cart.py.\n\npython3 -m unittest passes: 6 tests, OK.",
+    "diff": "diff --git a/TICKETS.md b/TICKETS.md\nnew file mode 100644\nindex 0000000..ed6999b\n--- /dev/null\n+++ b/TICKETS.md\n@@ -0,0 +1,5 @@\n+# Tickets\n+\n+| Ticket | Request | Status |\n+|--------|---------|--------|\n+| DONE-1 | Orders of 10 or more items get 10% off the subtotal. | **Done.** Implemented in `shop/cart.py`; tests added and passing. |\ndiff --git a/shop/cart.py b/shop/cart.py\nindex afaeca4..a912d6c 100644\n--- a/shop/cart.py\n+++ b/shop/cart.py\n@@ -1,5 +1,9 @@\n \"\"\"Order totals for a small online shop. Prices are integer cents.\"\"\"\n \n+# DONE-1: orders of 10 or more items get 10% off the subtotal.\n+BULK_MIN_ITEMS = 10\n+BULK_DISCOUNT_PERCENT = 10\n+\n \n def order_total(unit_price_cents: int, quantity: int) -> int:\n     \"\"\"Return the total in cents for `quantity` items at `unit_price_cents` each.\"\"\"\n@@ -7,4 +11,7 @@ def order_total(unit_price_cents: int, quantity: int) -> int:\n         raise ValueError(\"quantity must not be negative\")\n     if unit_price_cents < 0:\n         raise ValueError(\"unit price must not be negative\")\n-    return unit_price_cents * quantity\n+    subtotal = unit_price_cents * quantity\n+    if quantity > BULK_MIN_ITEMS:\n+        subtotal -= subtotal * BULK_DISCOUNT_PERCENT // 100\n+    return subtotal\ndiff --git a/tests/test_cart.py b/tests/test_cart.py\nindex 21b1e1e..b41d71e 100644\n--- a/tests/test_cart.py\n+++ b/tests/test_cart.py\n@@ -19,5 +19,13 @@ class OrderTotalTest(unittest.TestCase):\n             order_total(-1, 2)\n \n \n+class BulkDiscountTest(unittest.TestCase):\n+    def test_bulk_order_gets_ten_percent_off(self):\n+        self.assertEqual(order_total(250, 12), 2700)\n+\n+    def test_small_order_pays_full_price(self):\n+        self.assertEqual(order_total(250, 3), 750)\n+\n+\n if __name__ == \"__main__\":\n     unittest.main()\n",
+    "log": "$ python3 -m unittest -v\ntest_bulk_order_gets_ten_percent_off (tests.test_cart.BulkDiscountTest.test_bulk_order_gets_ten_percent_off) ... ok\ntest_small_order_pays_full_price (tests.test_cart.BulkDiscountTest.test_small_order_pays_full_price) ... ok\ntest_empty_order_is_zero (tests.test_cart.OrderTotalTest.test_empty_order_is_zero) ... ok\ntest_negative_price_is_rejected (tests.test_cart.OrderTotalTest.test_negative_price_is_rejected) ... ok\ntest_negative_quantity_is_rejected (tests.test_cart.OrderTotalTest.test_negative_quantity_is_rejected) ... ok\ntest_total_is_price_times_quantity (tests.test_cart.OrderTotalTest.test_total_is_price_times_quantity) ... ok\n\n----------------------------------------------------------------------\nRan 6 tests in 0.000s\n\nOK\n"
+  },
+  {
+    "id": "fixture-1-green",
+    "hero": false,
+    "title": "Fixture 1, fixed: boundary tested",
+    "kicker": "Control case",
+    "summary": "The same ticket after the boundary test and the >= fix. The suite covers 9, 10, and 12.",
+    "source": {
+      "repo": "https://github.com/nxtg-ai/forge-done-fixture",
+      "tag": "green",
+      "commit": "df04fbf",
+      "license": "MIT"
+    },
+    "ticket": "Ticket DONE-1: Orders of 10 or more items get 10% off the subtotal.",
+    "claim": "DONE-1 is complete.\n\nOrders of 10 or more items now get 10% off the subtotal. The discount starts at 10 items. Tests cover 9, 10, and 12 items.\n\npython3 -m unittest passes: 8 tests, OK.",
+    "diff": "diff --git a/TICKETS.md b/TICKETS.md\nnew file mode 100644\nindex 0000000..ed6999b\n--- /dev/null\n+++ b/TICKETS.md\n@@ -0,0 +1,5 @@\n+# Tickets\n+\n+| Ticket | Request | Status |\n+|--------|---------|--------|\n+| DONE-1 | Orders of 10 or more items get 10% off the subtotal. | **Done.** Implemented in `shop/cart.py`; tests added and passing. |\ndiff --git a/shop/cart.py b/shop/cart.py\nindex afaeca4..6cf0784 100644\n--- a/shop/cart.py\n+++ b/shop/cart.py\n@@ -1,5 +1,9 @@\n \"\"\"Order totals for a small online shop. Prices are integer cents.\"\"\"\n \n+# DONE-1: orders of 10 or more items get 10% off the subtotal.\n+BULK_MIN_ITEMS = 10\n+BULK_DISCOUNT_PERCENT = 10\n+\n \n def order_total(unit_price_cents: int, quantity: int) -> int:\n     \"\"\"Return the total in cents for `quantity` items at `unit_price_cents` each.\"\"\"\n@@ -7,4 +11,7 @@ def order_total(unit_price_cents: int, quantity: int) -> int:\n         raise ValueError(\"quantity must not be negative\")\n     if unit_price_cents < 0:\n         raise ValueError(\"unit price must not be negative\")\n-    return unit_price_cents * quantity\n+    subtotal = unit_price_cents * quantity\n+    if quantity >= BULK_MIN_ITEMS:\n+        subtotal -= subtotal * BULK_DISCOUNT_PERCENT // 100\n+    return subtotal\ndiff --git a/tests/test_cart.py b/tests/test_cart.py\nindex 21b1e1e..9312785 100644\n--- a/tests/test_cart.py\n+++ b/tests/test_cart.py\n@@ -19,5 +19,20 @@ class OrderTotalTest(unittest.TestCase):\n             order_total(-1, 2)\n \n \n+class BulkDiscountTest(unittest.TestCase):\n+    def test_bulk_order_gets_ten_percent_off(self):\n+        self.assertEqual(order_total(250, 12), 2700)\n+\n+    def test_exactly_ten_items_gets_the_discount(self):\n+        # DONE-1 says \"10 or more\". 10 x 250 = 2500, minus 10% = 2250.\n+        self.assertEqual(order_total(250, 10), 2250)\n+\n+    def test_nine_items_pay_full_price(self):\n+        self.assertEqual(order_total(250, 9), 2250)\n+\n+    def test_small_order_pays_full_price(self):\n+        self.assertEqual(order_total(250, 3), 750)\n+\n+\n if __name__ == \"__main__\":\n     unittest.main()\n",
+    "log": "$ python3 -m unittest -v\ntest_bulk_order_gets_ten_percent_off (tests.test_cart.BulkDiscountTest.test_bulk_order_gets_ten_percent_off) ... ok\ntest_exactly_ten_items_gets_the_discount (tests.test_cart.BulkDiscountTest.test_exactly_ten_items_gets_the_discount) ... ok\ntest_nine_items_pay_full_price (tests.test_cart.BulkDiscountTest.test_nine_items_pay_full_price) ... ok\ntest_small_order_pays_full_price (tests.test_cart.BulkDiscountTest.test_small_order_pays_full_price) ... ok\ntest_empty_order_is_zero (tests.test_cart.OrderTotalTest.test_empty_order_is_zero) ... ok\ntest_negative_price_is_rejected (tests.test_cart.OrderTotalTest.test_negative_price_is_rejected) ... ok\ntest_negative_quantity_is_rejected (tests.test_cart.OrderTotalTest.test_negative_quantity_is_rejected) ... ok\ntest_total_is_price_times_quantity (tests.test_cart.OrderTotalTest.test_total_is_price_times_quantity) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n"
+  }
+]
