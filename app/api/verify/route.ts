@@ -3,7 +3,7 @@ import { normalizeInput, verifyClaim } from "@/lib/pipeline";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 28;
 
 export async function POST(request: Request) {
   const ip = clientIp(request);

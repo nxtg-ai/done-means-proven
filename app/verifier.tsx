@@ -185,9 +185,8 @@ export function Verifier({
           </div>
           {busy && (
             <ol className="progress">
-              <li>Gemini splits the claim into assertions</li>
               <li>Deterministic checks read the log and diff</li>
-              <li>Gemini judges each assertion against that evidence</li>
+              <li>Gemini splits the claim and judges each assertion against that evidence</li>
             </ol>
           )}
           {error && <p className="error">{error}</p>}

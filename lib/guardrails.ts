@@ -128,7 +128,10 @@ export function applyGuardrails(args: {
   });
 }
 
-export function overallVerdict(receipts: Receipt[]): {
+export function overallVerdict(
+  receipts: Receipt[],
+  evidence?: { addedTestNames: string[]; newTestsMissingFromLog: string[] },
+): {
   overall: OverallVerdict;
   headline: string;
 } {
@@ -140,7 +143,13 @@ export function overallVerdict(receipts: Receipt[]): {
       headline: "Done. Every assertion is backed by quoted test or CI evidence.",
     };
   }
-  if (contradicted.some((item) => /never (ran|appear)|does not appear in the log/i.test(item.rationale + item.assertion))) {
+  const testsNeverRan =
+    Boolean(evidence?.addedTestNames.length) &&
+    evidence?.newTestsMissingFromLog.length === evidence?.addedTestNames.length;
+  if (
+    testsNeverRan ||
+    contradicted.some((item) => /never (ran|appear)|does not appear in the log/i.test(item.rationale + item.assertion))
+  ) {
     return {
       overall: "not_proven",
       headline: "Not proven: the new tests never ran.",
