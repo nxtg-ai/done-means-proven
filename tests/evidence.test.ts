@@ -74,7 +74,7 @@ test("guardrails refuse to mark unrun tests as proven", () => {
     ],
   });
   assert.equal(receipts[0].verdict, "contradicted");
-  const overall = overallVerdict(receipts);
+  const overall = overallVerdict(receipts, evidence);
   assert.equal(overall.overall, "not_proven");
   assert.match(overall.headline, /never ran/i);
 });

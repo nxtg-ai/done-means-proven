@@ -16,22 +16,27 @@ function client(): GoogleGenAI {
 
 async function structuredJson<T>(prompt: string, schema: Record<string, unknown>): Promise<T> {
   const ai = client();
-  const interaction = await ai.interactions.create(
-    {
-      model: GEMINI_MODEL,
-      input: prompt,
-      store: false,
-      generation_config: {
-        thinking_level: "minimal",
+  const interaction = await Promise.race([
+    ai.interactions.create(
+      {
+        model: GEMINI_MODEL,
+        input: prompt,
+        store: false,
+        generation_config: {
+          thinking_level: "minimal",
+        },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema,
+        },
       },
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema,
-      },
-    },
-    { timeout_ms: GEMINI_CALL_TIMEOUT_MS },
-  );
+      { timeout_ms: GEMINI_CALL_TIMEOUT_MS },
+    ),
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("Gemini timed out before the host request window.")), GEMINI_CALL_TIMEOUT_MS);
+    }),
+  ]);
   const text = interaction.output_text?.trim();
   if (!text) {
     throw new Error("Gemini returned an empty response.");

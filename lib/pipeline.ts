@@ -33,7 +33,7 @@ export async function verifyClaim(input: VerifyInput): Promise<VerifyResult> {
     evidence,
     judged: analyzed.receipts ?? [],
   });
-  const overall = overallVerdict(receipts);
+  const overall = overallVerdict(receipts, evidence);
   return {
     overall: overall.overall,
     headline: overall.headline,
