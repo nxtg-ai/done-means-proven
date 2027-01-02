@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { GEMINI_MODEL } from "./limits";
+import { GEMINI_CALL_TIMEOUT_MS, GEMINI_MODEL } from "./limits";
 import type { Assertion, BoundaryTest, EvidenceReport, Receipt, VerifyInput } from "./types";
 
 export function geminiConfigured(): boolean {
@@ -16,19 +16,22 @@ function client(): GoogleGenAI {
 
 async function structuredJson<T>(prompt: string, schema: Record<string, unknown>): Promise<T> {
   const ai = client();
-  const interaction = await ai.interactions.create({
-    model: GEMINI_MODEL,
-    input: prompt,
-    store: false,
-    generation_config: {
-      thinking_level: "low",
+  const interaction = await ai.interactions.create(
+    {
+      model: GEMINI_MODEL,
+      input: prompt,
+      store: false,
+      generation_config: {
+        thinking_level: "minimal",
+      },
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema,
+      },
     },
-    response_format: {
-      type: "text",
-      mime_type: "application/json",
-      schema,
-    },
-  });
+    { timeout_ms: GEMINI_CALL_TIMEOUT_MS },
+  );
   const text = interaction.output_text?.trim();
   if (!text) {
     throw new Error("Gemini returned an empty response.");
@@ -36,7 +39,7 @@ async function structuredJson<T>(prompt: string, schema: Record<string, unknown>
   return JSON.parse(text) as T;
 }
 
-const assertionSchema = {
+const verifySchema = {
   type: "object",
   properties: {
     assertions: {
@@ -67,13 +70,6 @@ const assertionSchema = {
         required: ["assertionId", "proposal", "why"],
       },
     },
-  },
-  required: ["assertions", "boundaryTests"],
-};
-
-const judgeSchema = {
-  type: "object",
-  properties: {
     headline: { type: "string" },
     receipts: {
       type: "array",
@@ -99,38 +95,78 @@ const judgeSchema = {
       },
     },
   },
-  required: ["headline", "receipts"],
+  required: ["assertions", "boundaryTests", "headline", "receipts"],
 };
 
-export async function extractAssertions(input: VerifyInput): Promise<{
+function compactEvidence(evidence: EvidenceReport) {
+  return {
+    framework: evidence.framework,
+    suiteStatus: evidence.suiteStatus,
+    testsRun: evidence.testsRun,
+    ranTestNames: evidence.ranTestNames,
+    addedTestFiles: evidence.addedTestFiles,
+    addedTestNames: evidence.addedTestNames,
+    newTestsFoundInLog: evidence.newTestsFoundInLog,
+    newTestsMissingFromLog: evidence.newTestsMissingFromLog,
+    exercisedNumbers: evidence.exercisedNumbers,
+    findings: evidence.findings.map((finding) => ({
+      id: finding.id,
+      severity: finding.severity,
+      text: finding.text,
+      quotes: finding.quotes,
+    })),
+  };
+}
+
+export async function analyzeClaim(args: {
+  input: VerifyInput;
+  evidence: EvidenceReport;
+}): Promise<{
   assertions: Assertion[];
   boundaryTests: BoundaryTest[];
+  headline: string;
+  receipts: Omit<Receipt, "assertion" | "kind" | "boundaryTest">[];
 }> {
-  const prompt = `You split an AI coding agent's "done" claim into atomic, checkable assertions.
+  const prompt = `You verify an AI coding agent's "done" claim against evidence.
 
-Rules:
-- Each assertion must be a single fact that test or CI evidence could prove or contradict.
-- Include ticket acceptance criteria and claims from the completion message.
-- Include process claims such as "the new tests ran" or "the suite passed" when the agent says them.
-- Propose one boundary test per assertion: the smallest check that would actually exercise the claim.
-- Do not judge yet. Do not invent files or tests that are not implied by the ticket or claim.
-- Use ids A1, A2, A3, ...
-- Keep 3 to 8 assertions.
+Do all of this in one JSON response:
+1. Split the ticket and completion message into 3 to 8 atomic assertions. Use ids A1, A2, A3.
+2. Propose one boundary test per assertion.
+3. Judge each assertion against the evidence only: proven, contradicted, or no_evidence.
+4. Quote evidence for every receipt.
 
-TICKET / ACCEPTANCE CRITERIA:
-${input.ticket}
+Hard rules:
+- A passing suite is not proof that a behavior is true.
+- If the new tests never appear in the log, any claim that those tests ran is contradicted.
+- If a numeric boundary in the assertion was never exercised by a test that ran, the behavior is not proven.
+- The agent's completion message is a claim, not evidence.
+- The diff shows what changed. It is not a passing test.
+- Quote only text that appears in the ticket, claim, diff, log, or the deterministic findings.
+- If you cannot quote supporting evidence, you must not mark the assertion proven.
+- Unsupported assertions are never proven.
 
-AGENT COMPLETION MESSAGE:
-${input.claim}
+TICKET:
+${args.input.ticket}
 
-DIFF (for context only; do not treat the diff as proof):
-${input.diff.slice(0, 12000)}
+CLAIM:
+${args.input.claim}
+
+DIFF:
+${args.input.diff.slice(0, 8000)}
+
+LOG:
+${args.input.log.slice(0, 8000)}
+
+DETERMINISTIC FINDINGS:
+${JSON.stringify(compactEvidence(args.evidence))}
 `;
 
   const parsed = await structuredJson<{
     assertions: Assertion[];
     boundaryTests: BoundaryTest[];
-  }>(prompt, assertionSchema);
+    headline: string;
+    receipts: Omit<Receipt, "assertion" | "kind" | "boundaryTest">[];
+  }>(prompt, verifySchema);
 
   const assertions = (parsed.assertions ?? [])
     .filter((item) => item?.id && item?.text)
@@ -149,53 +185,7 @@ ${input.diff.slice(0, 12000)}
   return {
     assertions,
     boundaryTests: (parsed.boundaryTests ?? []).slice(0, 8),
+    headline: parsed.headline ?? "",
+    receipts: parsed.receipts ?? [],
   };
-}
-
-export async function judgeAssertions(args: {
-  input: VerifyInput;
-  assertions: Assertion[];
-  boundaryTests: BoundaryTest[];
-  evidence: EvidenceReport;
-}): Promise<{ headline: string; receipts: Omit<Receipt, "assertion" | "kind" | "boundaryTest">[] }> {
-  const prompt = `You judge each assertion against evidence only.
-
-Verdicts:
-- proven: quoted test or CI evidence supports the assertion.
-- contradicted: quoted evidence shows the assertion is false.
-- no_evidence: the evidence does not support the assertion.
-
-Hard rules:
-- A passing suite is not proof that a behavior is true.
-- If the new tests never appear in the log, any claim that those tests ran is contradicted.
-- If a numeric boundary in the assertion was never exercised by a test that ran, the behavior is not proven.
-- The agent's completion message is a claim, not evidence.
-- The diff shows what changed. It is not a passing test.
-- Quote only text that appears in the ticket, claim, diff, log, or the deterministic findings.
-- If you cannot quote supporting evidence, you must not mark the assertion proven.
-- Unsupported assertions are never proven.
-
-ASSERTIONS:
-${JSON.stringify(args.assertions, null, 2)}
-
-BOUNDARY TESTS:
-${JSON.stringify(args.boundaryTests, null, 2)}
-
-DETERMINISTIC FINDINGS:
-${JSON.stringify(args.evidence, null, 2)}
-
-TICKET:
-${args.input.ticket}
-
-CLAIM:
-${args.input.claim}
-
-DIFF:
-${args.input.diff.slice(0, 12000)}
-
-LOG:
-${args.input.log.slice(0, 12000)}
-`;
-
-  return structuredJson(prompt, judgeSchema);
 }

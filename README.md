@@ -63,7 +63,8 @@ npm start
 - Model: `gemini-helium`
 - Output: structured JSON with a response schema
 - Auth: `GEMINI_API_KEY` on the server
-- Calls per verification: 2 (split the claim, then judge against evidence)
+- Calls per verification: 1 live Gemini call after the deterministic log and diff checks
+- Thinking level: `minimal`, with a 22 second per-call timeout so the receipt returns before the host proxy cuts the request
 
 The verify route is rate limited: 8 requests per IP per 10 minutes, and 80 requests globally per 10 minutes. Combined input is capped at 80,000 characters.
 
